@@ -2,27 +2,22 @@
 #include <cstring>
 #include <dispatch/dispatch.h>
 #include <dlfcn.h>
-#include <dobby.h>
 #include <mach-o/dyld.h>
 #include <mach-o/getsect.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
 #include <os/log.h>
+#include <optional>
 
 namespace {
 
 constexpr int kTargetFPS = 120;
 constexpr unsigned kMaxStartupAttempts = 480;
 constexpr char kUnityPath[] = "@rpath/UnityFramework.framework/UnityFramework";
-constexpr uint32_t kSetterPrologue[] = {
-    0xa9be4ff4, 0xa9017bfd, 0x910043fd, 0xaa0003f3,
-};
 
 using ResolveICall = void *(*)(const char *);
 using SetFrameRate = void (*)(int);
 using GetFrameRate = int (*)();
-
-void *originalSetter = nullptr;
 
 struct TextSection {
     uintptr_t start = 0;
@@ -53,30 +48,6 @@ TextSection unityText(ResolveICall resolve) {
     return {};
 }
 
-uintptr_t setterBody(void *entry, TextSection text) {
-    auto address = reinterpret_cast<uintptr_t>(entry);
-    if (!text.contains(address, sizeof(uint32_t))) return 0;
-
-    // Some Unity builds expose an icall stub consisting of a single ARM64 B.
-    const auto instruction = *reinterpret_cast<const uint32_t *>(address);
-    if ((instruction & 0xfc000000u) == 0x14000000u) {
-        int64_t offset = instruction & 0x03ffffffu;
-        if (offset & 0x02000000) offset -= 0x04000000;
-        address += offset * static_cast<int64_t>(sizeof(uint32_t));
-    }
-
-    if (!text.contains(address, sizeof(kSetterPrologue)) ||
-        std::memcmp(reinterpret_cast<const void *>(address), kSetterPrologue,
-                    sizeof(kSetterPrologue)) != 0) {
-        return 0;
-    }
-    return address;
-}
-
-void lockFrameRate(int) {
-    reinterpret_cast<SetFrameRate>(originalSetter)(kTargetFPS);
-}
-
 bool unityIsRendering() {
     const auto framework = objc_getClass("UnityFramework");
     if (!framework) return false;
@@ -95,10 +66,21 @@ bool unityIsRendering() {
     return displayLink && object_getIvar(controller, displayLink);
 }
 
-void reportFrameRate(void *getter) {
-    const int current = reinterpret_cast<GetFrameRate>(getter)();
-    os_log(OS_LOG_DEFAULT, "[Endfield120FPS] Unity target requested 120 FPS (readback=%{public}d)",
-           current);
+SetFrameRate setFrameRate = nullptr;
+GetFrameRate getFrameRate = nullptr;
+
+void maintainFrameRate(void *) {
+    static std::optional<int> previous;
+    const int current = getFrameRate();
+    if (current != previous) {
+        os_log(OS_LOG_DEFAULT, "[Endfield120FPS] Unity target readback=%{public}d (desired=%{public}d)",
+               current, kTargetFPS);
+        previous = current;
+    }
+    if (current != kTargetFPS) setFrameRate(kTargetFPS);
+
+    dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC),
+                     dispatch_get_main_queue(), nullptr, maintainFrameRate);
 }
 
 enum class InstallResult { waiting, finished };
@@ -123,27 +105,20 @@ InstallResult install() {
         return InstallResult::waiting;
     }
 
+    void *getter = resolve("UnityEngine.Application::get_targetFrameRate()");
+    if (!getter) getter = resolve("UnityEngine.Application::get_targetFrameRate");
     const auto text = unityText(resolve);
-    const auto address = setterBody(entry, text);
-    if (!address) {
-        os_log_error(OS_LOG_DEFAULT, "[Endfield120FPS] Unsupported Unity frame-rate setter");
-    } else if (DobbyHook(reinterpret_cast<void *>(address), reinterpret_cast<void *>(lockFrameRate),
-                         &originalSetter) != 0 || !originalSetter) {
-        os_log_error(OS_LOG_DEFAULT, "[Endfield120FPS] Could not install the frame-rate hook");
-    } else {
-        // Apply the target even if the game already chose a frame rate during startup.
-        lockFrameRate(kTargetFPS);
-        void *getter = resolve("UnityEngine.Application::get_targetFrameRate()");
-        if (!getter) getter = resolve("UnityEngine.Application::get_targetFrameRate");
-        if (text.contains(reinterpret_cast<uintptr_t>(getter), sizeof(uint32_t))) {
-            // The setter applies the request on a later Unity update.
-            dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC),
-                             dispatch_get_main_queue(), getter, reportFrameRate);
-        } else {
-            os_log(OS_LOG_DEFAULT, "[Endfield120FPS] Unity FPS hook installed, requested 120 FPS");
-        }
+    if (!text.contains(reinterpret_cast<uintptr_t>(entry), sizeof(uint32_t)) ||
+        !text.contains(reinterpret_cast<uintptr_t>(getter), sizeof(uint32_t))) {
+        os_log_error(OS_LOG_DEFAULT, "[Endfield120FPS] Could not validate Unity frame-rate accessors");
+        dlclose(unity);
+        return InstallResult::finished;
     }
-    dlclose(unity);
+
+    // Keep Unity loaded while the main-queue callback uses these entry points.
+    setFrameRate = reinterpret_cast<SetFrameRate>(entry);
+    getFrameRate = reinterpret_cast<GetFrameRate>(getter);
+    maintainFrameRate(nullptr);
     return InstallResult::finished;
 }
 

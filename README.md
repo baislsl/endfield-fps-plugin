@@ -2,12 +2,12 @@
 
 [简体中文](README.zh-CN.md)
 
-Endfield120FPS is a standalone PlayCover plugin for Arknights: Endfield on Apple silicon. After the game starts rendering, it sets Unity's frame-rate target to 120 FPS and forces subsequent frame-rate requests to 120. No bridge, command-line client, or in-game setting is required. Actual FPS depends on the display, graphics settings, and workload.
+Endfield120FPS is a standalone PlayCover plugin for Arknights: Endfield on Apple silicon. After the game starts rendering, the plugin checks Unity’s frame-rate target once per second and reapplies 120 FPS whenever the game changes it. No bridge, command-line client, or in-game setting is required. Actual FPS depends on the display, graphics settings, and workload.
 
 ## Build and install
 
-1. On macOS with Xcode Command Line Tools, CMake, Git, Ninja, and access to GitHub, run `./build.sh` from this repository. The output is `build/Endfield120FPS.dylib` (arm64 Mac Catalyst).
-2. Quit Endfield. In a PlayCover build that supports **Custom Plugins**, open Endfield's app settings, select **Custom Plugins → Add…**, and choose the dylib. If you use another frame-rate hook, disable it before launching.
+1. On macOS with Xcode Command Line Tools, CMake, and Ninja installed, run `./build.sh` from this repository. The output is `build/Endfield120FPS.dylib` (arm64 Mac Catalyst).
+2. Quit Endfield. In a PlayCover build that supports **Custom Plugins**, open Endfield's app settings, select **Custom Plugins → Add…**, and choose the dylib. Disable other frame-rate plugins before launching to avoid competing changes.
 3. Launch Endfield normally. To verify the Unity target, run the command below or use Console.app. PlayCover's Metal HUD reports the actual render rate.
 4. To uninstall, quit the game, remove `Endfield120FPS.dylib` from **Custom Plugins**, and relaunch.
 
@@ -25,4 +25,4 @@ cmake --build build --target Endfield120FPS
 
 ## Compatibility
 
-The C++ plugin waits for Unity's display link, resolves the IL2CPP frame-rate setter, and checks its ARM64 prologue before installing the hook. If a game update changes the setter, the plugin logs the mismatch and skips the hook. CMake FetchContent downloads a pinned [Dobby revision](https://github.com/jmpews/Dobby/commit/5dfc8546954ce3b3198132ab13fddb89ee92cdd7) into the build directory, applies a Mac Catalyst compatibility patch, and links the static library. The downloaded source includes Dobby’s Apache-2.0 license.
+The plugin waits for Unity’s display link, validates the IL2CPP frame-rate getter and setter against the UnityFramework code section, and calls them on the main queue. If a game update makes either entry point unavailable, the plugin logs the failure and leaves the target alone. The build uses only the macOS SDK and requires no dependency download.
