@@ -1,3 +1,4 @@
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <dispatch/dispatch.h>
@@ -70,6 +71,11 @@ SetFrameRate setFrameRate = nullptr;
 GetFrameRate getFrameRate = nullptr;
 
 void maintainFrameRate(void *) {
+    using Clock = std::chrono::steady_clock;
+    const auto now = Clock::now();
+    // The first check runs when Unity is ready. Check frequently for the next
+    // minute because the game can reapply its saved frame rate during startup.
+    static const auto startupEnds = now + std::chrono::seconds(60);
     static std::optional<int> previous;
     const int current = getFrameRate();
     if (current != previous) {
@@ -79,7 +85,9 @@ void maintainFrameRate(void *) {
     }
     if (current != kTargetFPS) setFrameRate(kTargetFPS);
 
-    dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC),
+    // After startup, trade a slower correction for fewer timer wakeups.
+    const int64_t delay = now < startupEnds ? NSEC_PER_SEC : 10 * NSEC_PER_SEC;
+    dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, delay),
                      dispatch_get_main_queue(), nullptr, maintainFrameRate);
 }
 
