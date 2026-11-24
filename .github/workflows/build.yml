@@ -1,0 +1,53 @@
+name: Build dylib
+
+on:
+  push:
+    branches: [main]
+    tags: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ !github.event.deleted }}
+    runs-on: macos-15
+    steps:
+      - name: Check out the pushed revision
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build arm64 Mac Catalyst dylib
+        run: |
+          ./build.sh
+          /usr/bin/lipo build/Endfield120FPS.dylib -verify_arch arm64
+      - name: Upload build artifact
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: Endfield120FPS
+          path: build/Endfield120FPS.dylib
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download dylib built from this tag
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: Endfield120FPS
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view -- "$TAG" >/dev/null 2>&1; then
+            gh release upload --clobber -- "$TAG" Endfield120FPS.dylib
+          else
+            gh release create --verify-tag --generate-notes -- "$TAG" Endfield120FPS.dylib
+          fi
