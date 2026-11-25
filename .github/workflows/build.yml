@@ -21,11 +21,14 @@ jobs:
         run: |
           ./build.sh
           /usr/bin/lipo build/endfield-fps-plugin.dylib -verify_arch arm64
+          cp LICENSE build/LICENSE
       - name: Upload build artifact
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: endfield-fps-plugin
-          path: build/endfield-fps-plugin.dylib
+          path: |
+            build/endfield-fps-plugin.dylib
+            build/LICENSE
           if-no-files-found: error
           overwrite: true
 
@@ -36,7 +39,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download dylib built from this tag
+      - name: Download the dylib and license from this tag
         uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
         with:
           name: endfield-fps-plugin
@@ -47,7 +50,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           if gh release view -- "$TAG" >/dev/null 2>&1; then
-            gh release upload --clobber -- "$TAG" endfield-fps-plugin.dylib
+            gh release upload --clobber -- "$TAG" endfield-fps-plugin.dylib LICENSE
           else
-            gh release create --verify-tag --generate-notes -- "$TAG" endfield-fps-plugin.dylib
+            gh release create --verify-tag --generate-notes -- "$TAG" endfield-fps-plugin.dylib LICENSE
           fi
