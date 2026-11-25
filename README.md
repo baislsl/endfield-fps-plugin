@@ -8,7 +8,7 @@ endfield-fps-plugin is a standalone plugin for Arknights: Endfield on Apple sili
 
 You’ll need Endfield installed in a PlayCover version that supports **Custom Plugins**.
 
-1. Open [GitHub Releases](https://github.com/baislsl/endfield-playcover-120fps/releases) and download `endfield-fps-plugin.dylib` from the latest release’s **Assets**.
+1. Open [GitHub Releases](https://github.com/baislsl/endfield-fps-plugin/releases) and download `endfield-fps-plugin.dylib` from the latest release’s **Assets**.
 2. Quit Endfield. In the PlayCover library, right-click Endfield, select **Settings**, and open the **Misc** tab.
 3. Under **Custom Plugins**, click **Add…** and select the downloaded `endfield-fps-plugin.dylib`. If PlayCover shows a confirmation, click **Add Anyway** to open the file picker. Disable any other frame-rate plugin to avoid competing settings.
 4. Launch Endfield normally from PlayCover. The plugin runs automatically.

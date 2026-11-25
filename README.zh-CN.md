@@ -8,7 +8,7 @@ endfield-fps-plugin 是供 Apple 芯片 Mac 使用的终末地 PlayCover 独立�
 
 请先在支持 **自定义插件（Custom Plugins）** 的 PlayCover 版本中安装终末地。
 
-1. 打开 [GitHub Releases](https://github.com/baislsl/endfield-playcover-120fps/releases)，在最新版本的 **Assets** 里下载 `endfield-fps-plugin.dylib`。
+1. 打开 [GitHub Releases](https://github.com/baislsl/endfield-fps-plugin/releases)，在最新版本的 **Assets** 里下载 `endfield-fps-plugin.dylib`。
 2. 退出终末地。在 PlayCover 的应用库里右键点击终末地，选择**设置**，打开**杂项（Misc）**。
 3. 在 **自定义插件（Custom Plugins）** 下点击 **Add…（添加）**，选择下载好的 `endfield-fps-plugin.dylib`。如果 PlayCover 弹出确认提示，点击 **Add Anyway** 继续选取文件。若已启用其他帧率插件，请先停用，以免设置冲突。
 4. 从 PlayCover 正常启动终末地，插件会自动生效。
