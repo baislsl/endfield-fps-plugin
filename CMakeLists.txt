@@ -1,16 +1,16 @@
 cmake_minimum_required(VERSION 3.25)
-project(Endfield120FPS LANGUAGES CXX)
+project(endfield-fps-plugin LANGUAGES CXX)
 
 if(NOT CMAKE_CXX_COMPILER_TARGET STREQUAL "arm64-apple-ios15.0-macabi")
   message(FATAL_ERROR "Configure with --toolchain cmake/MacCatalyst.cmake")
 endif()
 
-add_library(Endfield120FPS SHARED src/Endfield120FPS.cpp)
-target_compile_features(Endfield120FPS PRIVATE cxx_std_17)
-target_compile_options(Endfield120FPS PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(Endfield120FPS PRIVATE objc)
-target_link_options(Endfield120FPS PRIVATE "LINKER:-exported_symbols_list,/dev/null")
-set_target_properties(Endfield120FPS PROPERTIES
+add_library(endfield-fps-plugin SHARED src/endfield-fps-plugin.cpp)
+target_compile_features(endfield-fps-plugin PRIVATE cxx_std_17)
+target_compile_options(endfield-fps-plugin PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(endfield-fps-plugin PRIVATE objc)
+target_link_options(endfield-fps-plugin PRIVATE "LINKER:-exported_symbols_list,/dev/null")
+set_target_properties(endfield-fps-plugin PROPERTIES
   PREFIX ""
   CXX_VISIBILITY_PRESET hidden
   INSTALL_NAME_DIR "@rpath"

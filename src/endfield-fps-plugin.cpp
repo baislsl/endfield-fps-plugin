@@ -79,7 +79,7 @@ void maintainFrameRate(void *) {
     static std::optional<int> previous;
     const int current = getFrameRate();
     if (current != previous) {
-        os_log(OS_LOG_DEFAULT, "[Endfield120FPS] Unity target readback=%{public}d (desired=%{public}d)",
+        os_log(OS_LOG_DEFAULT, "[endfield-fps-plugin] Unity target readback=%{public}d (desired=%{public}d)",
                current, kTargetFPS);
         previous = current;
     }
@@ -102,7 +102,7 @@ InstallResult install() {
     const auto resolve = reinterpret_cast<ResolveICall>(dlsym(unity, "il2cpp_resolve_icall"));
     if (!resolve) {
         dlclose(unity);
-        os_log_error(OS_LOG_DEFAULT, "[Endfield120FPS] Missing Unity IL2CPP exports");
+        os_log_error(OS_LOG_DEFAULT, "[endfield-fps-plugin] Missing Unity IL2CPP exports");
         return InstallResult::finished;
     }
 
@@ -118,7 +118,7 @@ InstallResult install() {
     const auto text = unityText(resolve);
     if (!text.contains(reinterpret_cast<uintptr_t>(entry), sizeof(uint32_t)) ||
         !text.contains(reinterpret_cast<uintptr_t>(getter), sizeof(uint32_t))) {
-        os_log_error(OS_LOG_DEFAULT, "[Endfield120FPS] Could not validate Unity frame-rate accessors");
+        os_log_error(OS_LOG_DEFAULT, "[endfield-fps-plugin] Could not validate Unity frame-rate accessors");
         dlclose(unity);
         return InstallResult::finished;
     }
@@ -134,7 +134,7 @@ void installWhenReady(void *) {
     static unsigned attempts = 0;
     if (install() == InstallResult::finished) return;
     if (++attempts == kMaxStartupAttempts) {
-        os_log_error(OS_LOG_DEFAULT, "[Endfield120FPS] Timed out waiting for Unity");
+        os_log_error(OS_LOG_DEFAULT, "[endfield-fps-plugin] Timed out waiting for Unity");
         return;
     }
     dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 4),
